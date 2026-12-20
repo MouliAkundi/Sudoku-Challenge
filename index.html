@@ -1,0 +1,608 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#4338ca">
+<title>Sudoku Challenge</title>
+<style>
+:root{--p:#4f46e5;--p2:#7c3aed;--bg:#f1f2fb;--card:#fff;--ink:#1e1b4b;--mut:#6b7280;--line:#cfd2e8;--thick:#312e81;
+--sel:#c7d2fe;--peer:#eef0ff;--same:#ddd6fe;--err:#dc2626;--ok:#16a34a}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0}
+body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--ink);min-height:100vh;
+-webkit-user-select:none;user-select:none;touch-action:manipulation}
+input{-webkit-user-select:text;user-select:text}
+.screen{display:none;max-width:480px;margin:0 auto;padding:14px 14px 40px}
+.screen.active{display:block}
+#appHeader{display:none;position:sticky;top:0;z-index:30;background:#fff;box-shadow:0 2px 8px rgba(30,27,75,.12);padding:8px 12px;padding-top:max(8px,env(safe-area-inset-top))}
+#appHeader.on{display:block}
+#appHeader .in{max-width:480px;margin:0 auto;display:flex;align-items:center;gap:10px}
+#appHeader img{height:44px;width:56px;object-fit:contain;flex:none;transition:.2s}
+#appHeader img.none{visibility:hidden}
+#appHeader .mid{flex:1;text-align:center;min-width:0}
+#appHeader .a{font-size:13px;font-weight:800;line-height:1.2;color:var(--ink)}
+#appHeader .b{font-size:11px;color:var(--mut);line-height:1.2;margin-top:2px}
+body.playing #appHeader img{height:32px;width:44px}
+body.playing #appHeader .b{display:none}
+.hero{background:linear-gradient(135deg,var(--p),var(--p2));color:#fff;border-radius:20px;padding:22px 18px;text-align:center;
+box-shadow:0 8px 24px rgba(79,70,229,.3)}
+.hero .inst{font-size:13px;letter-spacing:.08em;text-transform:uppercase;opacity:.9}
+.hero .dept{font-size:13px;opacity:.85;margin-top:2px}
+.hero h1{margin:12px 0 4px;font-size:26px;line-height:1.15}
+.hero .tag{font-size:14px;opacity:.92}
+.hero .fac{margin-top:12px;font-size:12px;opacity:.85}
+.card{background:var(--card);border-radius:18px;padding:18px;margin-top:14px;box-shadow:0 2px 10px rgba(30,27,75,.08)}
+label{display:block;font-size:13px;font-weight:600;margin:12px 0 6px}
+input[type=text],input[type=email]{width:100%;padding:14px;font-size:16px;border:1.5px solid var(--line);border-radius:12px;background:#fff;color:var(--ink);outline:none}
+input:focus{border-color:var(--p);box-shadow:0 0 0 3px rgba(79,70,229,.15)}
+.btn{display:block;width:100%;padding:15px;border:0;border-radius:14px;font-size:16px;font-weight:700;color:#fff;
+background:linear-gradient(135deg,var(--p),var(--p2));margin-top:16px;cursor:pointer;font-family:inherit}
+.btn:disabled{opacity:.5}
+.btn.ghost{background:#fff;color:var(--p);border:1.5px solid var(--p)}
+.btn.sm{padding:11px;font-size:14px;margin-top:10px}
+.hint{font-size:12px;color:var(--mut);margin-top:8px;line-height:1.4}
+.err{color:var(--err);font-size:13px;margin-top:10px;min-height:16px}
+.banner{background:#fef3c7;color:#92400e;border-radius:12px;padding:12px;font-size:14px;margin-top:14px;text-align:center}
+h2{margin:6px 0 2px;font-size:20px}
+.lv{display:flex;align-items:center;gap:14px;width:100%;text-align:left;background:#fff;border:2px solid transparent;border-radius:16px;
+padding:16px;margin-top:12px;box-shadow:0 2px 10px rgba(30,27,75,.08);font-family:inherit;color:var(--ink);cursor:pointer}
+.lv:disabled{opacity:.55}
+.lv .ic{font-size:30px}
+.lv b{font-size:18px;display:block}
+.lv span{font-size:13px;color:var(--mut)}
+.lv em{font-style:normal;font-size:12px;font-weight:700;display:block;margin-top:4px;color:var(--p)}
+.lv.done em{color:var(--ok)}
+/* game */
+.topbar{display:flex;align-items:center;justify-content:space-between;margin-bottom:4px}
+.chip{background:#fff;border-radius:999px;padding:7px 14px;font-size:13px;font-weight:700;box-shadow:0 1px 4px rgba(0,0,0,.08)}
+.timer{font-size:24px;font-weight:800;font-variant-numeric:tabular-nums;color:var(--p)}
+#board{display:grid;grid-template-columns:repeat(9,1fr);width:100%;margin:8px auto;border:3px solid var(--thick);border-radius:10px;overflow:hidden;background:#fff}
+.cell{aspect-ratio:1;border:0;border-right:1px solid var(--line);border-bottom:1px solid var(--line);background:#fff;position:relative;display:flex;
+align-items:center;justify-content:center;font-size:clamp(18px,6.2vw,28px);padding:0;color:var(--p);font-weight:600;font-family:inherit;min-width:0}
+.cell.c2,.cell.c5{border-right:2px solid var(--thick)}
+.cell.r2,.cell.r5{border-bottom:2px solid var(--thick)}
+.cell.c8{border-right:0}.cell.r8{border-bottom:0}
+.cell.given{color:var(--ink);font-weight:800;background:#f7f7ff}
+.cell.peer{background:var(--peer)}
+.cell.same{background:var(--same)}
+.cell.sel{background:var(--sel);box-shadow:inset 0 0 0 2px var(--p)}
+.cell.bad{color:var(--err)}
+.notes{display:grid;grid-template-columns:repeat(3,1fr);width:100%;height:100%;font-size:clamp(7px,2.4vw,11px);color:var(--mut);font-weight:600;line-height:1}
+.notes i{font-style:normal;display:flex;align-items:center;justify-content:center}
+#board.shake{animation:shake .45s}
+@keyframes shake{20%{transform:translateX(-8px)}40%{transform:translateX(8px)}60%{transform:translateX(-5px)}80%{transform:translateX(5px)}}
+#pad{display:grid;grid-template-columns:repeat(9,1fr);gap:4px;margin-top:10px}
+.num{height:56px;border:0;border-radius:10px;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.15);font-size:22px;font-weight:800;color:var(--p);position:relative;padding:0;font-family:inherit}
+.num small{position:absolute;bottom:3px;left:0;right:0;font-size:9px;color:var(--mut);font-weight:600}
+.num:active{background:var(--sel)}
+.num:disabled{opacity:.3}
+.tools{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px}
+.tool{padding:12px 4px;border:0;border-radius:12px;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.15);font-size:14px;font-weight:700;color:var(--ink);font-family:inherit}
+.tool.on{background:var(--p);color:#fff}
+.tool:active{opacity:.7}
+/* result */
+.trophy{font-size:64px;text-align:center;margin-top:6px}
+.res h2{text-align:center;font-size:26px}
+.bigtime{font-size:52px;font-weight:800;text-align:center;color:var(--p);font-variant-numeric:tabular-nums;margin:6px 0 0}
+.center{text-align:center}
+.pill{display:inline-block;background:#ede9fe;color:#5b21b6;border-radius:999px;padding:6px 14px;font-size:13px;font-weight:700;margin:4px}
+.cert{border-radius:14px;padding:14px;margin-top:16px;font-size:14px;text-align:center;background:#eef2ff}
+.cert.ok{background:#dcfce7;color:#166534}
+.cert.bad{background:#fee2e2;color:#991b1b}
+.spin{display:inline-block;width:14px;height:14px;border:2px solid var(--p);border-top-color:transparent;border-radius:50%;animation:sp .8s linear infinite;vertical-align:-2px;margin-right:6px}
+@keyframes sp{to{transform:rotate(360deg)}}
+/* leaderboard */
+.tabs{display:flex;gap:6px;margin:12px 0}
+.tab{flex:1;padding:10px 4px;border:0;border-radius:10px;background:#fff;font-weight:700;font-size:13px;color:var(--mut);font-family:inherit}
+.tab.on{background:var(--p);color:#fff}
+.row{display:flex;align-items:center;gap:10px;padding:12px;border-bottom:1px solid #eef0f6;font-size:15px}
+.row:last-child{border:0}
+.row .rk{width:34px;font-weight:800;color:var(--p)}
+.row .nm{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.row .tm{font-weight:700;font-variant-numeric:tabular-nums}
+.row.you{background:#eef2ff;border-radius:10px}
+/* modal, toast */
+#modal{position:fixed;inset:0;background:rgba(15,10,60,.55);display:none;align-items:center;justify-content:center;padding:24px;z-index:50}
+#modal.on{display:flex}
+#modal .box{background:#fff;border-radius:18px;padding:22px;max-width:360px;width:100%}
+#toast{position:fixed;left:50%;bottom:28px;transform:translateX(-50%) translateY(30px);background:#1e1b4b;color:#fff;padding:12px 18px;border-radius:12px;
+font-size:14px;opacity:0;transition:.25s;z-index:60;max-width:90%;text-align:center;pointer-events:none}
+#toast.on{opacity:1;transform:translateX(-50%)}
+#confetti{position:fixed;inset:0;pointer-events:none;display:none;z-index:40}
+.center-load{text-align:center;margin-top:30vh;color:var(--mut)}
+</style>
+</head>
+<body>
+
+<!-- HEADER (stays on every screen) -->
+<header id="appHeader"><div class="in">
+  <img id="logoL" class="none" alt="">
+  <div class="mid"><div class="a" id="hdrInst"></div><div class="b" id="hdrDept"></div></div>
+  <img id="logoR" class="none" alt="">
+</div></header>
+
+<!-- LOADING -->
+<section id="loading" class="screen active">
+  <div class="center-load"><div class="spin"></div><p id="loadMsg">Loading…</p>
+  <button class="btn sm ghost" id="retryLoad" style="display:none" onclick="init()">Try again</button></div>
+</section>
+
+<!-- HOME / REGISTRATION -->
+<section id="home" class="screen">
+  <div class="hero">
+    <h1 id="hEvent" style="margin-top:2px"></h1>
+    <div class="tag" id="hTag"></div>
+    <div class="fac" id="hFac"></div>
+  </div>
+  <div class="banner" id="closedBanner" style="display:none">The competition is currently closed.</div>
+  <div class="card" id="regCard">
+    <h2>Enter the contest</h2>
+    <label for="inName">Full name</label>
+    <input type="text" id="inName" autocomplete="name" maxlength="60" placeholder="Your name as it should appear on the certificate">
+    <label for="inEmail">Email ID</label>
+    <input type="email" id="inEmail" autocomplete="email" inputmode="email" placeholder="Your certificate will be sent here">
+    <div id="codeWrap" style="display:none">
+      <label for="inCode">Event code</label>
+      <input type="text" id="inCode" autocomplete="off" placeholder="Code given by your organiser">
+    </div>
+    <div class="err" id="regErr"></div>
+    <button class="btn" id="btnReg">Continue</button>
+    <button class="btn sm ghost" id="btnHomeBoard" style="display:none">🏆 View leaderboard</button>
+    <p class="hint" id="regHint"></p>
+  </div>
+</section>
+
+<!-- LEVEL SELECT -->
+<section id="levels" class="screen">
+  <div class="hero" style="padding:16px"><div class="inst" id="lEvent"></div><h1 id="lHi" style="font-size:22px;margin:6px 0 0"></h1></div>
+  <h2 style="margin-top:18px">Choose your level</h2>
+  <div class="hint">The timer starts the moment your puzzle appears. Fill every cell correctly and submit.</div>
+  <div id="lvList"></div>
+  <button class="btn sm ghost" id="btnLvBoard" style="display:none">🏆 View leaderboard</button>
+  <button class="btn sm ghost" id="btnLvBack">← Change name / email</button>
+</section>
+
+<!-- GAME -->
+<section id="game" class="screen">
+  <div class="topbar"><span class="chip" id="gLevel"></span><span class="timer" id="gTimer">00:00</span></div>
+  <div id="board"></div>
+  <div id="pad"></div>
+  <div class="tools">
+    <button class="tool" id="tUndo">↩ Undo</button>
+    <button class="tool" id="tErase">⌫ Erase</button>
+    <button class="tool" id="tNotes">✏️ Notes: off</button>
+  </div>
+  <button class="btn" id="btnSubmit">Submit solution</button>
+  <p class="hint center">Closed the page by mistake? Reopen it and your game resumes with the clock still running.</p>
+</section>
+
+<!-- RESULT -->
+<section id="result" class="screen res">
+  <div class="trophy">🏆</div>
+  <h2 id="rHead">Congratulations!</h2>
+  <p class="center hint" style="font-size:14px;margin-top:0">You completed the <b id="rLevel"></b> puzzle in</p>
+  <div class="bigtime" id="rTime">00:00</div>
+  <div class="center" style="margin-top:8px"><span class="pill" id="rRank" style="display:none"></span></div>
+  <div class="cert" id="rCert"><span class="spin"></span>Preparing your certificate…</div>
+  <button class="btn sm ghost" id="btnCertRetry" style="display:none">Retry sending certificate</button>
+  <button class="btn" id="btnAgain">Play another level</button>
+  <button class="btn sm ghost" id="btnResBoard" style="display:none">🏆 View leaderboard</button>
+</section>
+
+<!-- LEADERBOARD -->
+<section id="board_s" class="screen">
+  <h2>🏆 Leaderboard</h2>
+  <div class="tabs" id="lbTabs"></div>
+  <div class="card" style="margin-top:0;padding:6px" id="lbList"></div>
+  <button class="btn sm ghost" id="btnLbBack">← Back</button>
+</section>
+
+<div id="modal"><div class="box">
+  <h2 id="mTitle"></h2><p id="mText" class="hint" style="font-size:14px"></p>
+  <button class="btn" id="mOk"></button><button class="btn sm ghost" id="mCancel">Cancel</button>
+</div></div>
+<div id="toast"></div>
+<canvas id="confetti"></canvas>
+
+<script>
+/* ===================== SETTINGS ===================== */
+// Paste your Apps Script Web App URL (ends with /exec) between the quotes:
+const API_URL = 'https://script.google.com/macros/s/AKfycbybigXbErMccKvl9U8-VElEgYW-uLVZ9Z15hOWEUQku1DlRKxlnd2xHxNg-aEZ0gPk2qA/exec';
+/* ==================================================== */
+
+const $ = id => document.getElementById(id);
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const LV = {
+  easy: { label: 'Easy', icon: '🟢', desc: 'Plenty of clues — a friendly warm-up' },
+  moderate: { label: 'Moderate', icon: '🟡', desc: 'A solid challenge for regular solvers' },
+  hard: { label: 'Hard', icon: '🔴', desc: 'Very few clues — for sudoku masters' }
+};
+let CFG = null, USER = null, game = null, timerId = null, boardLevel = 'easy', lastToken = null, boardBack = 'home';
+
+// Accepts a full URL, a file name in the same GitHub repo (e.g. logo-left.png), a Drive share link or a Drive file ID
+function logoSrc(v) {
+  v = (v || '').trim(); if (!v) return '';
+  const m = v.match(/drive\.google\.com\/(?:file\/d\/|open\?id=|uc\?id=)([\w-]+)/) || v.match(/^([\w-]{25,})$/);
+  return m ? 'https://drive.google.com/thumbnail?id=' + m[1] + '&sz=w400' : v;
+}
+function show(id) {
+  document.body.classList.toggle('playing', id === 'game');
+  document.querySelectorAll('.screen').forEach(s => s.classList.toggle('active', s.id === id));
+  window.scrollTo(0, 0);
+}
+let toastT;
+function toast(msg, ms = 2800) {
+  const t = $('toast'); t.textContent = msg; t.classList.add('on');
+  clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), ms);
+}
+const fmt = s => {
+  s = Math.max(0, Math.floor(s));
+  const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60;
+  const p = n => String(n).padStart(2, '0');
+  return h ? `${h}:${p(m)}:${p(x)}` : `${p(m)}:${p(x)}`;
+};
+const store = {
+  get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} },
+  del(k) { try { localStorage.removeItem(k); } catch (e) {} }
+};
+function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; }
+
+/* ===================== API ===================== */
+async function api(action, payload = {}, retries = 3) {
+  for (let a = 0; a <= retries; a++) {
+    try {
+      const ctrl = new AbortController(); const t = setTimeout(() => ctrl.abort(), 35000);
+      const res = await fetch(API_URL, { method: 'POST', body: JSON.stringify({ action, ...payload }), signal: ctrl.signal });
+      clearTimeout(t);
+      const data = await res.json();
+      if (data.busy && a < retries) { await sleep(1200 * (a + 1) + Math.random() * 1000); continue; }
+      return data;
+    } catch (e) {
+      if (a === retries) return { ok: false, error: 'Network problem. Please check your internet and try again.' };
+      await sleep(1000 * (a + 1));
+    }
+  }
+}
+
+/* ===================== INIT / HOME ===================== */
+async function init() {
+  $('retryLoad').style.display = 'none';
+  $('loadMsg').textContent = 'Loading…';
+  show('loading');
+  if (!API_URL || API_URL.indexOf('PASTE_') === 0) { $('loadMsg').textContent = 'Setup incomplete: add your Apps Script URL in index.html (API_URL).'; return; }
+  const r = await api('config');
+  if (!r.ok) { $('loadMsg').textContent = r.error || 'Could not load.'; $('retryLoad').style.display = 'block'; return; }
+  CFG = r.config;
+  document.title = CFG.event;
+  $('hdrInst').textContent = CFG.institute;
+  $('hdrDept').textContent = CFG.department;
+  [['logoL', CFG.logoLeft], ['logoR', CFG.logoRight]].forEach(([id, v]) => {
+    const img = $(id), src = logoSrc(v);
+    img.onerror = () => img.classList.add('none');
+    img.onload = () => img.classList.remove('none');
+    if (src) img.src = src;
+  });
+  $('appHeader').classList.add('on');
+  $('hEvent').textContent = CFG.event;
+  $('hTag').textContent = CFG.tagline;
+  $('hFac').textContent = CFG.faculty ? 'Organised by ' + CFG.faculty : '';
+  $('codeWrap').style.display = CFG.codeRequired ? 'block' : 'none';
+  $('btnHomeBoard').style.display = CFG.leaderboard ? 'block' : 'none';
+  $('regHint').textContent = CFG.emailDomain ? 'Use your institute email (@' + CFG.emailDomain.split(',')[0].trim() + ').' : '';
+  if (!CFG.open) { $('closedBanner').style.display = 'block'; $('regCard').style.display = 'none'; }
+  USER = store.get('sudoku_user');
+  if (USER) { $('inName').value = USER.name || ''; $('inEmail').value = USER.email || ''; $('inCode').value = USER.code || ''; }
+  const saved = store.get('sudoku_game');
+  if (saved && USER && CFG.open) {
+    const ok = await startLevel(saved.level, true);
+    if (ok) return;
+  }
+  show('home');
+}
+
+$('btnReg').onclick = async () => {
+  const name = $('inName').value.trim(), email = $('inEmail').value.trim(), code = $('inCode').value.trim();
+  $('regErr').textContent = '';
+  if (name.length < 2) { $('regErr').textContent = 'Please enter your full name.'; return; }
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) { $('regErr').textContent = 'Please enter a valid email ID.'; return; }
+  const b = $('btnReg'); b.disabled = true; b.textContent = 'Checking…';
+  const r = await api('register', { name, email, code });
+  b.disabled = false; b.textContent = 'Continue';
+  if (!r.ok) { $('regErr').textContent = r.error; return; }
+  USER = { name: r.user.name, email: r.user.email, code };
+  store.set('sudoku_user', USER);
+  renderLevels(r.levels);
+  show('levels');
+};
+$('btnHomeBoard').onclick = () => openBoard('home');
+$('btnLvBack').onclick = () => show('home');
+
+/* ===================== LEVELS ===================== */
+function renderLevels(levels) {
+  $('lEvent').textContent = CFG.event;
+  $('lHi').textContent = 'Hello, ' + USER.name.split(' ')[0] + '!';
+  $('btnLvBoard').style.display = CFG.leaderboard ? 'block' : 'none';
+  const box = $('lvList'); box.innerHTML = '';
+  Object.keys(LV).forEach(k => {
+    const st = levels[k] || { status: 'unavailable' };
+    const b = el('button', 'lv' + (st.status === 'completed' ? ' done' : ''));
+    b.appendChild(el('div', 'ic', LV[k].icon));
+    const d = el('div'); d.appendChild(el('b', '', LV[k].label)); d.appendChild(el('span', '', LV[k].desc));
+    let note = '';
+    if (st.status === 'in_progress') note = '▶ Resume — your clock is running';
+    else if (st.status === 'completed') note = '✓ Completed' + (st.best ? ' in ' + st.best : '');
+    else if (st.status === 'unavailable') note = 'Coming soon';
+    else if (st.best) note = 'Best so far: ' + st.best;
+    if (note) d.appendChild(el('em', '', note));
+    b.appendChild(d);
+    b.disabled = st.status === 'completed' || st.status === 'unavailable';
+    b.onclick = () => {
+      if (st.status === 'in_progress') startLevel(k, false);
+      else confirmBox('Start ' + LV[k].label + '?', 'Your timer starts immediately when the puzzle appears.' +
+        (st.status === 'available' ? ' Make sure you have a few quiet minutes.' : ''), 'Start now', () => startLevel(k, false));
+    };
+    box.appendChild(b);
+  });
+}
+$('btnLvBoard').onclick = () => openBoard('levels');
+
+function confirmBox(title, text, okText, onOk) {
+  $('mTitle').textContent = title; $('mText').textContent = text; $('mOk').textContent = okText;
+  $('modal').classList.add('on');
+  $('mOk').onclick = () => { $('modal').classList.remove('on'); onOk(); };
+  $('mCancel').onclick = () => $('modal').classList.remove('on');
+}
+
+async function startLevel(level, silent) {
+  if (!silent) toast('Preparing your puzzle…', 8000);
+  const r = await api('start', { name: USER.name, email: USER.email, code: USER.code || '', level });
+  $('toast').classList.remove('on');
+  if (!r.ok) {
+    if (silent) { store.del('sudoku_game'); return false; }
+    toast(r.error, 4500); return false;
+  }
+  setupGame(r);
+  return true;
+}
+
+/* ===================== GAME ===================== */
+const cells = [];
+let tick = null;
+
+function peersOf(i) {
+  const r = Math.floor(i / 9), c = i % 9, set = new Set();
+  for (let k = 0; k < 9; k++) { set.add(r * 9 + k); set.add(k * 9 + c); }
+  const br = r - r % 3, bc = c - c % 3;
+  for (let a = 0; a < 3; a++) for (let b = 0; b < 3; b++) set.add((br + a) * 9 + bc + b);
+  set.delete(i); return set;
+}
+const PEERS = Array.from({ length: 81 }, (_, i) => peersOf(i));
+
+function buildBoard() {
+  const b = $('board'); b.innerHTML = ''; cells.length = 0;
+  for (let i = 0; i < 81; i++) {
+    const r = Math.floor(i / 9), c = i % 9;
+    const d = el('button', 'cell c' + c + ' r' + r); d.type = 'button';
+    d.onclick = () => { game.sel = i; render(); };
+    b.appendChild(d); cells.push(d);
+  }
+  const pad = $('pad'); pad.innerHTML = '';
+  for (let d = 1; d <= 9; d++) {
+    const n = el('button', 'num'); n.type = 'button'; n.id = 'n' + d; n.textContent = d;
+    n.appendChild(el('small', '', '9'));
+    n.onclick = () => input(d);
+    pad.appendChild(n);
+  }
+}
+
+function setupGame(r) {
+  const puzzle = r.puzzle.split('').map(Number);
+  game = {
+    token: r.token, level: r.level, given: puzzle.map(v => v > 0), vals: puzzle.slice(), notes: Array(81).fill(0),
+    history: [], sel: -1, notesMode: false, busy: false, anchor: Date.now() - r.elapsedSec * 1000,
+    hl: CFG.highlightLevels.indexOf(r.level) >= 0
+  };
+  const saved = store.get('sudoku_game');
+  if (saved && saved.token === r.token && saved.vals && saved.vals.length === 81) {
+    for (let i = 0; i < 81; i++) if (!game.given[i]) {
+      const v = saved.vals[i]; game.vals[i] = (v >= 0 && v <= 9) ? v : 0;
+      game.notes[i] = saved.notes && saved.notes[i] ? saved.notes[i] : 0;
+    }
+  }
+  persist();
+  buildBoard();
+  $('gLevel').textContent = LV[r.level].icon + ' ' + LV[r.level].label;
+  $('tNotes').textContent = '✏️ Notes: off'; $('tNotes').classList.remove('on');
+  $('btnSubmit').disabled = false; $('btnSubmit').textContent = 'Submit solution';
+  render();
+  show('game');
+  startTimer();
+}
+
+function startTimer() {
+  clearInterval(tick);
+  const upd = () => { $('gTimer').textContent = fmt((Date.now() - game.anchor) / 1000); };
+  upd(); tick = setInterval(upd, 250);
+}
+function stopTimer() { clearInterval(tick); }
+
+function persist() {
+  if (!game) return;
+  store.set('sudoku_game', { token: game.token, level: game.level, vals: game.vals, notes: game.notes });
+}
+
+function conflicts() {
+  const bad = new Set(); if (!game.hl) return bad;
+  for (let i = 0; i < 81; i++) {
+    const v = game.vals[i]; if (!v || game.given[i]) continue;
+    for (const p of PEERS[i]) if (game.vals[p] === v) { bad.add(i); break; }
+  }
+  return bad;
+}
+
+function render() {
+  const bad = conflicts();
+  const selV = game.sel >= 0 ? game.vals[game.sel] : 0;
+  const peers = game.sel >= 0 ? PEERS[game.sel] : new Set();
+  const counts = Array(10).fill(0);
+  for (let i = 0; i < 81; i++) {
+    const v = game.vals[i], c = cells[i];
+    counts[v]++;
+    let cls = 'cell c' + (i % 9) + ' r' + Math.floor(i / 9);
+    if (game.given[i]) cls += ' given';
+    if (peers.has(i)) cls += ' peer';
+    if (selV && v === selV && i !== game.sel) cls += ' same';
+    if (i === game.sel) cls += ' sel';
+    if (bad.has(i)) cls += ' bad';
+    c.className = cls;
+    if (v) c.textContent = v;
+    else if (game.notes[i]) {
+      c.innerHTML = '<div class="notes">' + [1, 2, 3, 4, 5, 6, 7, 8, 9].map(d => '<i>' + (game.notes[i] & (1 << (d - 1)) ? d : '') + '</i>').join('') + '</div>';
+    } else c.textContent = '';
+  }
+  for (let d = 1; d <= 9; d++) {
+    const b = $('n' + d), left = 9 - counts[d];
+    b.querySelector('small').textContent = left > 0 ? left : '✓';
+    b.disabled = left <= 0 && !(game.sel >= 0 && game.vals[game.sel] === d);
+  }
+}
+
+function snapshot() {
+  game.history.push({ v: game.vals.slice(), n: game.notes.slice() });
+  if (game.history.length > 300) game.history.shift();
+}
+function input(d) {
+  if (!game || game.sel < 0) { toast('Tap a cell first'); return; }
+  const i = game.sel; if (game.given[i]) { toast('That number is part of the puzzle'); return; }
+  if (game.notesMode) {
+    if (game.vals[i]) { toast('Erase the number to add notes'); return; }
+    snapshot(); game.notes[i] ^= 1 << (d - 1);
+  } else {
+    snapshot();
+    if (game.vals[i] === d) game.vals[i] = 0;
+    else {
+      game.vals[i] = d; game.notes[i] = 0;
+      PEERS[i].forEach(p => { if (!game.vals[p]) game.notes[p] &= ~(1 << (d - 1)); });
+    }
+  }
+  persist(); render();
+}
+$('tErase').onclick = () => {
+  if (!game || game.sel < 0 || game.given[game.sel]) return;
+  snapshot(); game.vals[game.sel] = 0; game.notes[game.sel] = 0; persist(); render();
+};
+$('tUndo').onclick = () => {
+  if (!game || !game.history.length) return;
+  const h = game.history.pop(); game.vals = h.v; game.notes = h.n; persist(); render();
+};
+$('tNotes').onclick = () => {
+  game.notesMode = !game.notesMode;
+  $('tNotes').classList.toggle('on', game.notesMode);
+  $('tNotes').textContent = '✏️ Notes: ' + (game.notesMode ? 'on' : 'off');
+};
+document.addEventListener('keydown', e => {
+  if (!game || !$('game').classList.contains('active')) return;
+  if (e.key >= '1' && e.key <= '9') input(+e.key);
+  else if (e.key === 'Backspace' || e.key === 'Delete' || e.key === '0') $('tErase').onclick();
+  else if (game.sel >= 0 && e.key.indexOf('Arrow') === 0) {
+    const m = { ArrowUp: -9, ArrowDown: 9, ArrowLeft: -1, ArrowRight: 1 }[e.key];
+    const n = game.sel + m; if (n >= 0 && n < 81 && !(m === 1 && game.sel % 9 === 8) && !(m === -1 && game.sel % 9 === 0)) { game.sel = n; render(); }
+    e.preventDefault();
+  }
+});
+
+$('btnSubmit').onclick = async () => {
+  if (!game || game.busy) return;
+  const empty = game.vals.filter(v => !v).length;
+  if (empty) { toast(empty + ' cell' + (empty > 1 ? 's are' : ' is') + ' still empty'); return; }
+  game.busy = true; $('btnSubmit').disabled = true; $('btnSubmit').textContent = 'Checking…';
+  const r = await api('submit', { token: game.token, grid: game.vals.join('') });
+  game.busy = false; $('btnSubmit').disabled = false; $('btnSubmit').textContent = 'Submit solution';
+  if (!r.ok) { toast(r.error, 4500); return; }
+  if (!r.correct) {
+    const b = $('board'); b.classList.remove('shake'); void b.offsetWidth; b.classList.add('shake');
+    toast('Not correct yet. Look for repeated numbers — your timer is still running ⏱', 4500);
+    return;
+  }
+  stopTimer(); store.del('sudoku_game');
+  showResult(r);
+};
+
+/* ===================== RESULT ===================== */
+function showResult(r) {
+  lastToken = game.token;
+  $('rHead').textContent = 'Congratulations, ' + r.name.split(' ')[0] + '! 🎉';
+  $('rLevel').textContent = LV[r.level].label;
+  $('rTime').textContent = r.timeText;
+  const rk = $('rRank');
+  if (r.rank) { rk.style.display = 'inline-block'; rk.textContent = 'Rank #' + r.rank + ' of ' + r.total + ' in ' + LV[r.level].label; } else rk.style.display = 'none';
+  $('btnResBoard').style.display = CFG.leaderboard ? 'block' : 'none';
+  show('result'); confetti();
+  sendCert();
+}
+
+async function sendCert(attempt = 0) {
+  const box = $('rCert'); box.className = 'cert'; $('btnCertRetry').style.display = 'none';
+  box.innerHTML = ''; box.appendChild(el('span', 'spin')); box.appendChild(document.createTextNode('Emailing your certificate to ' + USER.email + '…'));
+  const r = await api('certificate', { token: lastToken }, 2);
+  if (r.ok && r.sent) { box.className = 'cert ok'; box.textContent = '✅ Certificate sent to ' + USER.email + '. Check your inbox (and spam folder).'; return; }
+  if (r.ok && r.pending && attempt < 6) { await sleep(4000); return sendCert(attempt + 1); }
+  box.className = 'cert bad';
+  box.textContent = r.error || 'We could not send the certificate yet.';
+  $('btnCertRetry').style.display = 'block';
+}
+$('btnCertRetry').onclick = () => sendCert();
+$('btnAgain').onclick = async () => {
+  const r = await api('register', { name: USER.name, email: USER.email, code: USER.code || '' });
+  if (!r.ok) { toast(r.error); show('home'); return; }
+  renderLevels(r.levels); show('levels');
+};
+$('btnResBoard').onclick = () => openBoard('result');
+
+function confetti() {
+  const c = $('confetti'), x = c.getContext('2d'); c.width = innerWidth; c.height = innerHeight; c.style.display = 'block';
+  const cols = ['#f59e0b', '#ef4444', '#10b981', '#3b82f6', '#8b5cf6', '#ec4899'];
+  const ps = Array.from({ length: 150 }, () => ({ x: Math.random() * c.width, y: -20 - Math.random() * c.height * .6, w: 6 + Math.random() * 6, h: 8 + Math.random() * 8,
+    vx: -2 + Math.random() * 4, vy: 2 + Math.random() * 4, r: Math.random() * 6, vr: -.2 + Math.random() * .4, c: cols[Math.random() * cols.length | 0] }));
+  const t0 = performance.now();
+  (function f(t) {
+    x.clearRect(0, 0, c.width, c.height);
+    ps.forEach(p => { p.x += p.vx; p.y += p.vy; p.r += p.vr; x.save(); x.translate(p.x, p.y); x.rotate(p.r); x.fillStyle = p.c; x.fillRect(-p.w / 2, -p.h / 2, p.w, p.h); x.restore(); });
+    if (t - t0 < 4500) requestAnimationFrame(f); else { x.clearRect(0, 0, c.width, c.height); c.style.display = 'none'; }
+  })(t0);
+}
+
+/* ===================== LEADERBOARD ===================== */
+function openBoard(from) { boardBack = from; boardLevel = (game && game.level) || boardLevel; show('board_s'); loadBoard(boardLevel); }
+async function loadBoard(level) {
+  boardLevel = level;
+  const tabs = $('lbTabs'); tabs.innerHTML = '';
+  Object.keys(LV).forEach(k => {
+    const t = el('button', 'tab' + (k === level ? ' on' : ''), LV[k].icon + ' ' + LV[k].label);
+    t.onclick = () => loadBoard(k); tabs.appendChild(t);
+  });
+  const list = $('lbList'); list.innerHTML = ''; list.appendChild(el('p', 'hint center', 'Loading…'));
+  const r = await api('leaderboard', { level, email: USER ? USER.email : '' });
+  list.innerHTML = '';
+  if (!r.ok) { list.appendChild(el('p', 'hint center', r.error)); return; }
+  if (r.hidden) { list.appendChild(el('p', 'hint center', 'The leaderboard is hidden for now.')); return; }
+  if (!r.rows.length) { list.appendChild(el('p', 'hint center', 'No finishers yet — be the first!')); return; }
+  r.rows.forEach(x => {
+    const row = el('div', 'row' + (x.you ? ' you' : ''));
+    row.appendChild(el('div', 'rk', x.rank === 1 ? '🥇' : x.rank === 2 ? '🥈' : x.rank === 3 ? '🥉' : '#' + x.rank));
+    row.appendChild(el('div', 'nm', x.name + (x.you ? ' (you)' : '')));
+    row.appendChild(el('div', 'tm', x.time));
+    list.appendChild(row);
+  });
+  if (r.youRank && r.youRank > r.rows.length) list.appendChild(el('p', 'hint center', 'Your rank: #' + r.youRank + ' of ' + r.total));
+}
+$('btnLbBack').onclick = () => {
+  if (boardBack === 'levels') show('levels'); else if (boardBack === 'result') show('result'); else show('home');
+};
+
+init();
+</script>
+</body>
+</html>
